@@ -1,0 +1,96 @@
+---
+- name: Turn on forwarding, but keep taking IPv6 router advertisements from the FRITZ!Box
+  ansible.builtin.template:
+    src: sysctl.conf.j2
+    dest: /etc/sysctl.d/90-redh-vpn.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Apply sysctl settings
+
+# The server gets its IPv6 address and route from the FRITZ!Box's router advertisements.
+# Linux ignores those once forwarding is on, unless told otherwise: the sysctl file above
+# does that for the kernel, this drop-in for systemd-networkd.
+- name: Ask systemd-networkd whether it manages the LAN interface
+  ansible.builtin.command: networkctl status --no-pager --lines=0 {{ redh_vpn_lan_interface }}
+  register: redh_vpn_networkd
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Keep systemd-networkd accepting router advertisements
+  vars:
+    network_file: >-
+      {{ redh_vpn_networkd.stdout | regex_search('Network File: (/\S+)', '\1') | default([''], true) | first }}
+  when: network_file is match('/')
+  block:
+    - name: Create the drop-in folder for {{ network_file | basename }}
+      ansible.builtin.file:
+        path: /etc/systemd/network/{{ network_file | basename }}.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Write the drop-in
+      ansible.builtin.copy:
+        content: |
+          # Managed by Ansible (redh-vpn): IP forwarding is on, keep taking router advertisements.
+          [Network]
+          IPv6AcceptRA=yes
+        dest: /etc/systemd/network/{{ network_file | basename }}.d/redh-vpn.conf
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Reload systemd-networkd
+
+- name: Look for firewall rules that could block the VPN
+  ansible.builtin.command: nft --json list ruleset
+  register: redh_vpn_ruleset
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Warn about chains that drop by default
+  vars:
+    strict_chains: >-
+      {{ (redh_vpn_ruleset.stdout | default('{}', true) | from_json).nftables | default([])
+         | selectattr('chain', 'defined') | map(attribute='chain')
+         | selectattr('table', 'ne', 'redh_vpn')
+         | selectattr('hook', 'defined') | selectattr('hook', 'in', ['input', 'forward'])
+         | selectattr('policy', 'defined') | selectattr('policy', 'eq', 'drop') | list }}
+  ansible.builtin.debug:
+    msg:
+      - "This server's firewall drops traffic by default ({{ strict_chains | map(attribute='table') | unique | join(', ') }})."
+      - "Let these through, or the VPN will not work:"
+      - "input: UDP {{ redh_vpn_port }}{{ ' and ' ~ redh_vpn_link_port if redh_vpn_link_peer else '' }}"
+      - "forward: from and to {{ redh_vpn_interface }}{{ ' and ' ~ redh_vpn_link_interface if redh_vpn_link_peer else '' }}"
+  when: strict_chains | length > 0
+
+- name: Write the NAT rules
+  ansible.builtin.template:
+    src: nftables.nft.j2
+    dest: "{{ redh_vpn_state_dir }}/nftables.nft"
+    owner: root
+    group: root
+    mode: "0644"
+    validate: nft --check --file %s
+  notify: Restart the NAT rules
+
+- name: Install the service that loads the NAT rules
+  ansible.builtin.template:
+    src: redh-vpn-nftables.service.j2
+    dest: /etc/systemd/system/redh-vpn-nftables.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd
+    - Restart the NAT rules
+
+- name: Load the NAT rules now and at boot
+  ansible.builtin.systemd_service:
+    name: redh-vpn-nftables.service
+    enabled: true
+    state: started
+    daemon_reload: true

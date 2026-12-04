@@ -1,0 +1,7 @@
+# {{ ansible_managed }}
+# The interface part of {{ redh_vpn_interface }}.conf; clients are the other files in this folder.
+[Interface]
+Address = {{ ([redh_vpn_clients_ipv4 | redh_vpn_host(1)] + ([redh_vpn_clients_ipv6 | redh_vpn_host(1)] if redh_vpn_clients_ipv6 else [])) | join(', ') }}
+ListenPort = {{ redh_vpn_port }}
+PrivateKey = {{ redh_vpn_keys[redh_vpn_interface ~ '.key'] }}
+MTU = {{ redh_vpn_mtu }}

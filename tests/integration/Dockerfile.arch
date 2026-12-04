@@ -1,0 +1,12 @@
+# A stand-in server for the integration test: Arch Linux with systemd, Python and the
+# packages the role installs, plus wireguard-go for kernels without the WireGuard module.
+FROM golang:1 AS wireguard-go
+RUN go install golang.zx2c4.com/wireguard@latest
+
+FROM archlinux:latest
+RUN pacman -Syu --noconfirm --needed systemd systemd-sysvcompat sudo python \
+      wireguard-tools qrencode nftables iproute2 iputils bash-completion procps-ng \
+ && pacman -Scc --noconfirm
+COPY --from=wireguard-go /go/bin/wireguard /usr/local/bin/wireguard-go
+STOPSIGNAL SIGRTMIN+3
+CMD ["/sbin/init"]

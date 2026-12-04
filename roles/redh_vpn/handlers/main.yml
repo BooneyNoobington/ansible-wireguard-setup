@@ -1,0 +1,29 @@
+---
+# Handlers run in this order.
+
+- name: Reload systemd
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+
+- name: Apply sysctl settings
+  ansible.builtin.command: sysctl --load=/etc/sysctl.d/90-redh-vpn.conf
+  changed_when: true
+
+- name: Reload systemd-networkd
+  ansible.builtin.command: networkctl reload
+  changed_when: true
+
+- name: Restart the NAT rules
+  ansible.builtin.systemd_service:
+    name: redh-vpn-nftables.service
+    state: restarted
+
+- name: Restart the client VPN
+  ansible.builtin.systemd_service:
+    name: wg-quick@{{ redh_vpn_interface }}.service
+    state: restarted
+
+- name: Restart the link
+  ansible.builtin.systemd_service:
+    name: wg-quick@{{ redh_vpn_link_interface }}.service
+    state: restarted

@@ -1,0 +1,8 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Point the redh-vpn link at {{ redh_vpn_link_peer }}'s current address
+After=wg-quick@{{ redh_vpn_link_interface }}.service
+
+[Service]
+Type=oneshot
+ExecStart={{ redh_vpn_cli }} link sync

@@ -1,0 +1,18 @@
+# {{ ansible_managed }}
+[Unit]
+Description=redh-vpn NAT rules
+Documentation=file://{{ redh_vpn_state_dir }}/nftables.nft
+# nftables.service may flush the whole rule set: load ours again after it.
+After=nftables.service
+PartOf=nftables.service
+ReloadPropagatedFrom=nftables.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=nft --file {{ redh_vpn_state_dir }}/nftables.nft
+ExecReload=nft --file {{ redh_vpn_state_dir }}/nftables.nft
+ExecStop=-nft delete table inet redh_vpn
+
+[Install]
+WantedBy=multi-user.target

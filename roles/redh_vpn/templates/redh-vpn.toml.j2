@@ -1,0 +1,47 @@
+# {{ ansible_managed }}
+# redh-vpn's settings for this server. They come from the Ansible inventory:
+# change them there and run the playbook again.
+{% set split = redh_vpn_client_split_tunnel_ips or (
+     [redh_vpn_pool_ipv4, redh_vpn_pool_ipv6, redh_vpn_lan_ipv4, redh_vpn_lan_ipv6]
+     + ([hostvars[redh_vpn_link_peer].redh_vpn_site.lan_ipv4, hostvars[redh_vpn_link_peer].redh_vpn_site.lan_ipv6]
+        if redh_vpn_link_peer else [])
+   ) | select | list %}
+
+site = {{ inventory_hostname | to_json }}
+
+[paths]
+wireguard_dir = {{ redh_vpn_wireguard_dir | to_json }}
+state_dir = {{ redh_vpn_state_dir | to_json }}
+
+[server]
+interface = {{ redh_vpn_interface | to_json }}
+public_key = {{ redh_vpn_keys[redh_vpn_interface ~ '.pub'] | to_json }}
+endpoint = {{ redh_vpn_public_host | to_json }}
+port = {{ redh_vpn_port | int }}
+mtu = {{ redh_vpn_mtu | int }}
+dns = {{ redh_vpn_dns | to_json }}
+ipv4 = {{ redh_vpn_clients_ipv4 | to_json }}
+ipv6 = {{ redh_vpn_clients_ipv6 | to_json }}
+pool_ipv4 = {{ redh_vpn_pool_ipv4 | to_json }}
+pool_ipv6 = {{ redh_vpn_pool_ipv6 | to_json }}
+allowed_ips = {{ redh_vpn_client_allowed_ips | to_json }}
+split_tunnel_allowed_ips = {{ split | to_json }}
+keepalive = {{ redh_vpn_client_keepalive | int }}
+lan_interface = {{ redh_vpn_lan_interface | to_json }}
+lan_ipv4 = {{ redh_vpn_lan_ipv4 | to_json }}
+lan_ipv6 = {{ redh_vpn_lan_ipv6 | to_json }}
+masquerade = {{ redh_vpn_masquerade | bool | to_json }}
+{% if redh_vpn_link_peer %}
+{% set peer = hostvars[redh_vpn_link_peer].redh_vpn_site %}
+
+[link]
+interface = {{ redh_vpn_link_interface | to_json }}
+port = {{ redh_vpn_link_port | int }}
+peer = {{ redh_vpn_link_peer | to_json }}
+peer_public_key = {{ hostvars[redh_vpn_link_peer].redh_vpn_link_public_key | to_json }}
+peer_port = {{ peer.link_port | int }}
+exchange_dir = {{ redh_vpn_link_exchange_dir | to_json }}
+endpoint_order = {{ redh_vpn_link_endpoint_order | to_json }}
+retry_after = {{ redh_vpn_link_retry_after | int }}
+remote_lans = {{ [peer.lan_ipv4, peer.lan_ipv6] | select | list | to_json }}
+{% endif %}

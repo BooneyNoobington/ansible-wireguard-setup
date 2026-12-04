@@ -1,0 +1,29 @@
+---
+- name: Write redh-vpn's settings
+  ansible.builtin.template:
+    src: redh-vpn.toml.j2
+    dest: "{{ redh_vpn_state_dir }}/redh-vpn.toml"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Write the interface part of the client VPN config
+  ansible.builtin.template:
+    src: interface.conf.j2
+    dest: "{{ redh_vpn_wireguard_dir }}/{{ redh_vpn_interface }}.d/00-interface.conf"
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Restart the client VPN
+
+- name: Put the client VPN config together from its parts
+  ansible.builtin.command: "{{ redh_vpn_cli }} rebuild --no-reload"
+  register: redh_vpn_rebuild
+  changed_when: redh_vpn_rebuild.stdout is search(' changed\.$')
+  notify: Restart the client VPN
+
+- name: Start the client VPN now and at boot
+  ansible.builtin.systemd_service:
+    name: wg-quick@{{ redh_vpn_interface }}.service
+    enabled: true
+    state: started

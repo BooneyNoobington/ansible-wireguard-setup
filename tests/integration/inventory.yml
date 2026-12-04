@@ -1,0 +1,35 @@
+---
+# Inventory for the integration test (run.sh). Containers stand in for the two servers;
+# a Docker network called "internet" stands in for the FRITZ!Boxes and the internet.
+redh_vpn:
+  vars:
+    ansible_connection: community.docker.docker
+    ansible_python_interpreter: /usr/bin/python3
+    # Docker routes the containers' traffic out through the last network it connects
+    # (here "internet"); a real server has only its LAN interface.
+    redh_vpn_lan_interface: eth0
+    redh_vpn_pool_ipv4: 10.66.0.0/16
+    redh_vpn_pool_ipv6: fdc3:9b2e:41a7::/48
+    # The test client has no resolvconf, which wg-quick needs for a DNS line.
+    redh_vpn_dns: []
+    # Fail over quickly so the test does not take minutes.
+    redh_vpn_link_retry_after: 15
+    redh_vpn_link_check_interval: 10s
+  hosts:
+    site-a:
+      ansible_host: redh-test-site-a
+      redh_vpn_site_id: 1
+      redh_vpn_public_host: 172.31.0.10
+      redh_vpn_lan_ipv4: 192.168.178.0/24
+      redh_vpn_lan_ipv6: fd00:a::/64
+      redh_vpn_link_peer: site-b
+      redh_vpn_link_exchange_dir: /var/lib/wan-exchange/site-b
+      redh_vpn_clients: [tablet, {name: laptop, split_tunnel: true}]
+    site-b:
+      ansible_host: redh-test-site-b
+      redh_vpn_site_id: 2
+      redh_vpn_public_host: 172.31.0.20
+      redh_vpn_lan_ipv4: 192.168.179.0/24
+      redh_vpn_lan_ipv6: fd00:b::/64
+      redh_vpn_link_peer: site-a
+      redh_vpn_link_exchange_dir: /var/lib/wan-exchange/site-a

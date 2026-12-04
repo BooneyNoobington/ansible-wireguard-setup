@@ -1,0 +1,41 @@
+---
+- name: Check the settings
+  ansible.builtin.import_tasks: preflight.yml
+
+- name: Install WireGuard and the redh-vpn command
+  ansible.builtin.import_tasks: install.yml
+
+- name: Make the keys
+  ansible.builtin.import_tasks: keys.yml
+
+- name: Set up forwarding and NAT
+  ansible.builtin.import_tasks: network.yml
+
+- name: Set up the client VPN
+  ansible.builtin.import_tasks: server.yml
+
+- name: Set up the link to the other server
+  ansible.builtin.import_tasks: link.yml
+  when: redh_vpn_link_peer | length > 0
+
+- name: Take down a link that is no longer configured
+  ansible.builtin.import_tasks: unlink.yml
+  when: redh_vpn_link_peer | length == 0
+
+- name: Add the clients from the settings
+  ansible.builtin.import_tasks: clients.yml
+
+- name: Apply changed settings before reporting
+  ansible.builtin.meta: flush_handlers
+
+- name: Report what the FRITZ!Box needs
+  when: not ansible_check_mode
+  block:
+    - name: Work out what the FRITZ!Box needs
+      ansible.builtin.command: "{{ redh_vpn_cli }} fritzbox"
+      register: redh_vpn_checklist
+      changed_when: false
+
+    - name: Show what the FRITZ!Box needs
+      ansible.builtin.debug:
+        msg: "{{ redh_vpn_checklist.stdout_lines }}"

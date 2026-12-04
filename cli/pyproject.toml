@@ -1,0 +1,19 @@
+[project]
+name = "redh-vpn"
+version = "0.1.0"
+description = "Manage the clients and the site link of a WireGuard server set up by Ansible"
+readme = "../README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+redh-vpn = "redh_vpn.cli:main"
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

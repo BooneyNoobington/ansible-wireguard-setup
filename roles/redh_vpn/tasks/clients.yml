@@ -1,0 +1,11 @@
+---
+- name: Add the clients listed in redh_vpn_clients
+  ansible.builtin.command:
+    argv: >-
+      {{ [redh_vpn_cli, 'add', item.name | default(item), '--exist-ok']
+         + (['--split-tunnel'] if item.split_tunnel | default(false) else []) }}
+  loop: "{{ redh_vpn_clients }}"
+  loop_control:
+    label: "{{ item.name | default(item) }}"
+  register: redh_vpn_added
+  changed_when: redh_vpn_added.stdout is search('^Added client', multiline=True)

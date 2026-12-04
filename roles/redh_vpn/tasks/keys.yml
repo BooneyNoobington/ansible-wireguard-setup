@@ -1,0 +1,37 @@
+---
+# Keys are made on the server and stay there; Ansible only reads them to fill in configs.
+
+- name: Choose which interfaces need keys
+  ansible.builtin.set_fact:
+    redh_vpn_key_names: "{{ [redh_vpn_interface] + ([redh_vpn_link_interface] if redh_vpn_link_peer else []) }}"
+
+- name: Generate private keys
+  ansible.builtin.shell: "umask 077 && wg genkey > {{ redh_vpn_state_dir }}/keys/{{ item }}.key"
+  args:
+    creates: "{{ redh_vpn_state_dir }}/keys/{{ item }}.key"
+  loop: "{{ redh_vpn_key_names }}"
+
+- name: Derive public keys
+  ansible.builtin.shell: "wg pubkey < {{ redh_vpn_state_dir }}/keys/{{ item }}.key > {{ redh_vpn_state_dir }}/keys/{{ item }}.pub"
+  args:
+    creates: "{{ redh_vpn_state_dir }}/keys/{{ item }}.pub"
+  loop: "{{ redh_vpn_key_names }}"
+
+- name: Read the keys
+  ansible.builtin.slurp:
+    src: "{{ redh_vpn_state_dir }}/keys/{{ item }}"
+  loop: "{{ redh_vpn_key_names | product(['key', 'pub']) | map('join', '.') | list }}"
+  register: redh_vpn_key_files
+  no_log: true
+
+- name: Remember the keys
+  ansible.builtin.set_fact:
+    redh_vpn_keys: >-
+      {{ dict(redh_vpn_key_files.results | map(attribute='item')
+         | zip(redh_vpn_key_files.results | map(attribute='content') | map('b64decode') | map('trim'))) }}
+  no_log: true
+
+- name: Note this server's link key for the other server
+  ansible.builtin.set_fact:
+    redh_vpn_link_public_key: "{{ redh_vpn_keys[redh_vpn_link_interface ~ '.pub'] }}"
+  when: redh_vpn_link_peer | length > 0

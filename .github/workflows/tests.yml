@@ -1,0 +1,36 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  unit:
+    name: CLI unit tests and ansible-lint
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: sudo apt-get install -y wireguard-tools
+      - run: pip install pytest ansible ansible-lint
+      - run: python -m pytest -q cli/tests tests/unit
+      - run: ansible-lint
+
+  integration:
+    name: End-to-end (${{ matrix.distro }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [arch, ubuntu]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install ansible
+      - run: tests/integration/run.sh
+        env:
+          DISTRO: ${{ matrix.distro }}
