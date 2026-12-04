@@ -58,6 +58,12 @@ def test_remove_needs_yes_without_terminal(config_file, capsys, monkeypatch):
     assert "--yes" in capsys.readouterr().err
 
 
+def test_needs_root(config_file, capsys, monkeypatch):
+    monkeypatch.setattr(cli, "is_root", lambda: False)
+    assert run_cli(config_file, "list") == 1
+    assert "needs root" in capsys.readouterr().err
+
+
 def test_missing_config(tmp_path, capsys):
     assert cli.main(["--config", str(tmp_path / "nope.toml"), "list"]) == 1
     assert "Has the Ansible playbook run" in capsys.readouterr().err

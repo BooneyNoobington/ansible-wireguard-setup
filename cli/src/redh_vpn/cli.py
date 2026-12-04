@@ -32,6 +32,10 @@ class Failure(Exception):
     pass
 
 
+def is_root() -> bool:
+    return os.geteuid() == 0
+
+
 def human_bytes(count: int) -> str:
     size = float(count)
     for unit in ("B", "KiB", "MiB", "GiB", "TiB"):
@@ -322,7 +326,7 @@ def translate_pivpn(argv: list[str]) -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(translate_pivpn(sys.argv[1:] if argv is None else argv))
     try:
-        if os.geteuid() != 0:
+        if not is_root():
             raise Failure("redh-vpn needs root: try sudo redh-vpn ...")
         cfg = load(args.config or Path(os.environ.get("REDH_VPN_CONFIG", DEFAULT_PATH)))
         return args.func(cfg, args)
