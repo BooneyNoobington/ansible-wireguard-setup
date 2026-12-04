@@ -13,7 +13,7 @@ redh_vpn:
     # The test client has no resolvconf, which wg-quick needs for a DNS line.
     redh_vpn_dns: []
     # Fail over quickly so the test does not take minutes.
-    redh_vpn_link_handshake_timeout: 20
+    redh_vpn_link_retry_after: 15
     redh_vpn_link_check_interval: 10s
   hosts:
     site-a:

@@ -29,10 +29,18 @@ V4 = "198.51.100.20:51821"
         (V4, 900, [V6, V4], 400, V6),
         # Only one address: nothing else to try.
         (V6, 900, [V6], 400, None),
+        # A link renews its handshake only every two minutes: still up.
+        (V6, 170, [V6, V4], None, None),
+        # A handshake after we set the address: up.
+        (V6, 30, [V6, V4], 50, None),
+        # The handshake is from before we set the address: that one has not answered yet ...
+        (V6, 100, [V6, V4], 50, None),
+        # ... and after retry_after it is time for the next.
+        (V6, 100, [V6, V4], 70, V4),
     ],
 )
 def test_decide(current, age, options, since, expected):
-    endpoint, reason = link.decide(current, age, options, since, timeout=180)
+    endpoint, reason = link.decide(current, age, options, since, retry_after=60)
     assert endpoint == expected, reason
 
 

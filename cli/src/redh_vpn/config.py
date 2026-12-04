@@ -23,7 +23,7 @@ class Link:
     peer_port: int
     exchange_dir: Path
     endpoint_order: tuple[str, ...]
-    handshake_timeout: int
+    retry_after: int
     remote_lans: tuple[str, ...]
 
 
@@ -122,7 +122,7 @@ def parse(data: dict) -> Config:
             peer_port=_get(table, "peer_port", int, where),
             exchange_dir=Path(_get(table, "exchange_dir", str, where)),
             endpoint_order=order,
-            handshake_timeout=_get(table, "handshake_timeout", int, where, default=180),
+            retry_after=_get(table, "retry_after", int, where, default=60),
             remote_lans=_strings(table, "remote_lans", where),
         )
 

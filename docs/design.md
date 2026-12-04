@@ -46,12 +46,13 @@ writes the other server's addresses into one-line files under
 `/var/lib/wan-exchange/<other server>/` (`ip4`, `ip6`, `reported`). `redh-vpn link sync`
 reads them:
 
-- If the last handshake is recent (under 180 s by default), it leaves the link alone. A
+- If the last handshake is under 180 s old, the link is up and it leaves it alone. 180 s is
+  how long WireGuard keeps a session; a link in use renews it every two minutes. A
   WireGuard peer learns the other side's new address from any packet that arrives, so one
   side knowing where the other one is suffices.
 - Otherwise it sets the endpoint to the first reported address in
-  `redh_vpn_link_endpoint_order` (IPv6 first by default). If that one has had its 180 s and
-  still no handshake came, it tries the next one, and so on in turn.
+  `redh_vpn_link_endpoint_order` (IPv6 first by default). If that address has not answered
+  within `redh_vpn_link_retry_after` (60 s), it tries the next one, and so on in turn.
 - After changing the endpoint it switches the keepalive off and on again. That makes
   WireGuard greet the new address at once rather than wait for traffic.
 

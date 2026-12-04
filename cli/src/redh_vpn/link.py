@@ -6,9 +6,13 @@ ip4 and ip6 are the candidates, reported says when they were last reported.
 
 WireGuard only needs one side to know where the other one is: whenever a handshake
 arrives, the receiver learns the sender's address. So this module leaves a working link
-alone and only steps in when the last handshake is too old: then it sets the endpoint to
-the first address in the configured order (ip6 before ip4 by default), or, if that one
-was already tried, the next one.
+alone and only steps in when it is down: then it sets the endpoint to the first address in
+the configured order (ip6 before ip4 by default), or, if that one was given `retry_after`
+seconds and did not answer, the next one.
+
+"Up" means a handshake within the last 180 seconds. That is how long WireGuard keeps a
+session; a busy link (and the keepalive keeps it busy) renews it every two minutes, so a
+younger handshake does not mean anything is wrong.
 """
 
 from __future__ import annotations
@@ -24,6 +28,7 @@ from redh_vpn.clients import format_endpoint
 from redh_vpn.config import Link
 
 STATE_FILE = Path("/run/redh-vpn/link.json")
+ALIVE = 180  # seconds; WireGuard's REJECT_AFTER_TIME
 
 
 @dataclass(frozen=True)
@@ -71,20 +76,22 @@ def decide(
     handshake_age: float | None,
     options: list[str],
     since_last_change: float | None,
-    timeout: int,
+    retry_after: int,
 ) -> tuple[str | None, str]:
     """Pick the endpoint to set, or None to leave it; also say why.
 
     handshake_age is None if there never was a handshake; since_last_change is None if this
     module has not changed the endpoint since boot.
     """
-    if handshake_age is not None and handshake_age <= timeout:
+    up = handshake_age is not None and handshake_age <= ALIVE
+    # A handshake older than our last change says nothing about the address we set since.
+    if up and (since_last_change is None or handshake_age <= since_last_change):
         return None, f"link is up (last handshake {int(handshake_age)}s ago)"
     if not options:
         return None, "link is down and no address of the other server is known yet"
     if current not in options:
         return options[0], "link is down; using the other server's preferred address"
-    if since_last_change is not None and since_last_change < timeout:
+    if since_last_change is not None and since_last_change < retry_after:
         return None, f"link is down; still waiting for {current} (set {int(since_last_change)}s ago)"
     following = options[(options.index(current) + 1) % len(options)]
     if following == current:
@@ -121,7 +128,7 @@ def status(link: Link) -> Status:
     for peer in peers:
         if peer.public_key == link.peer_public_key:
             age = time.time() - peer.latest_handshake if peer.latest_handshake else None
-            up = age is not None and age <= link.handshake_timeout
+            up = age is not None and age <= ALIVE
             return Status(up, peer.endpoint, age, peer.rx_bytes, peer.tx_bytes, peer.keepalive)
     return Status(False, None, None, 0, 0, 0)
 
@@ -136,7 +143,7 @@ def sync(link: Link) -> tuple[bool, str]:
     last_change = state.get("changed_at")
     since = time.time() - last_change if isinstance(last_change, (int, float)) else None
     endpoint, reason = decide(
-        current.endpoint, current.handshake_age, candidates(link, exchange), since, link.handshake_timeout
+        current.endpoint, current.handshake_age, candidates(link, exchange), since, link.retry_after
     )
     notes = "".join(f"\nwarning: {problem}" for problem in exchange.problems)
     if endpoint is None or endpoint == current.endpoint:

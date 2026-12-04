@@ -46,7 +46,7 @@ peer_public_key = "{peer_public}"
 peer_port = 51821
 exchange_dir = "{root}/exchange"
 endpoint_order = ["ip6", "ip4"]
-handshake_timeout = 180
+retry_after = 60
 remote_lans = ["192.168.179.0/24", "fd00:b::/64"]
 """
 
