@@ -5,11 +5,11 @@ link to a second such server that joins the two LANs, much like a FRITZ!Box's LA
 connection. A pivpn-like command, `redh-vpn`, manages the clients.
 
 ```
- phone, laptop ──┐                                         ┌── phone, laptop
-   (clients)     │                                         │     (clients)
-                 ▼                                         ▼
- LAN A ── FRITZ!Box ── server site-a ══ link (wg1) ══ server site-b ── FRITZ!Box ── LAN B
-                        wg0: clients                   wg0: clients
+ phone, laptop ──┐                                            ┌── phone, laptop
+   (clients)     │                                            │     (clients)
+                 ▼                                            ▼
+ LAN 10.60.1.0/24 ── FRITZ!Box ── insieme ══ link (wg1) ══ arte-dolce ── FRITZ!Box ── LAN 10.60.2.0/24
+                                  wg0: 10.70.1.0/24        wg0: 10.70.2.0/24
 ```
 
 It has three parts:
@@ -37,13 +37,9 @@ The servers need Python 3.11 or newer, which Arch has.
    `inventory/group_vars/redh_vpn.yml` holds what they share (address pools, ports), and
    `inventory/host_vars/<server>.yml` what each one needs: its site number, the name clients
    connect to, its LAN, and the other server. The comments there explain each setting;
-   `roles/redh_vpn/defaults/main.yml` lists every setting with its default.
-
-   Make your own IPv6 pool (the example's is random, but public):
-
-   ```bash
-   python3 -c 'import secrets; b = secrets.token_hex(5); print(f"fd{b[:2]}:{b[2:6]}:{b[6:]}::/48")'
-   ```
+   `roles/redh_vpn/defaults/main.yml` lists every setting with its default. The inventory
+   here is set up for insieme and arte-dolce. Only the names clients connect to
+   (`redh_vpn_public_host`) still have to be filled in.
 
 3. Run the playbook for both servers together, because their link keys are exchanged on the way:
 

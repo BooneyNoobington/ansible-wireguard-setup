@@ -13,7 +13,7 @@ def _network(value, what="network"):
 
 
 def subnet(pool, prefix, index):
-    """The index-th subnet of the given size: '10.66.0.0/16' | redh_vpn_subnet(24, 3) -> '10.66.3.0/24'."""
+    """The index-th subnet of the given size: '10.70.0.0/16' | redh_vpn_subnet(24, 3) -> '10.70.3.0/24'."""
     net = _network(pool, "address pool")
     prefix, index = int(prefix), int(index)
     if not net.prefixlen <= prefix <= net.max_prefixlen:
@@ -26,7 +26,7 @@ def subnet(pool, prefix, index):
 
 
 def host(network, number):
-    """An address with its network's prefix: '10.66.3.0/24' | redh_vpn_host(1) -> '10.66.3.1/24'."""
+    """An address with its network's prefix: '10.70.3.0/24' | redh_vpn_host(1) -> '10.70.3.1/24'."""
     net = _network(network)
     number = int(number)
     if not 0 < number < net.num_addresses - (1 if net.version == 4 and net.prefixlen < 31 else 0):
@@ -35,12 +35,12 @@ def host(network, number):
 
 
 def ip(value):
-    """Drop the prefix: '10.66.3.1/24' -> '10.66.3.1'."""
+    """Drop the prefix: '10.70.3.1/24' -> '10.70.3.1'."""
     return str(ipaddress.ip_interface(str(value)).ip)
 
 
 def single(value):
-    """The address as a one-address network: '10.66.3.1/24' -> '10.66.3.1/32'."""
+    """The address as a one-address network: '10.70.3.1/24' -> '10.70.3.1/32'."""
     address = ipaddress.ip_interface(str(value)).ip
     return f"{address}/{address.max_prefixlen}"
 

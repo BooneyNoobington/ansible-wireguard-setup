@@ -14,7 +14,7 @@
     - ok: "{{ redh_vpn_lan_ipv6 == '' or redh_vpn_lan_ipv6 | redh_vpn_is_network(6) }}"
       msg: redh_vpn_lan_ipv6 must be an IPv6 prefix such as fd00:1:2:3::/64, or empty.
     - ok: "{{ redh_vpn_pool_ipv4 | redh_vpn_is_network(4) }}"
-      msg: redh_vpn_pool_ipv4 must be an IPv4 network such as 10.66.0.0/16.
+      msg: redh_vpn_pool_ipv4 must be an IPv4 network such as 10.70.0.0/16.
     - ok: "{{ redh_vpn_pool_ipv6 == '' or redh_vpn_pool_ipv6 | redh_vpn_is_network(6) }}"
       msg: redh_vpn_pool_ipv6 must be a ULA prefix such as fdc3:9b2e:41a7::/48, or empty.
     - ok: "{{ not redh_vpn_pool_ipv4 | redh_vpn_overlaps(redh_vpn_lan_ipv4) }}"

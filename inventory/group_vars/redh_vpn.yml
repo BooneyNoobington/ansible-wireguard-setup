@@ -7,7 +7,7 @@
 # Pick ranges that no LAN uses. This IPv6 pool is a random "unique local" prefix; make your
 # own with:  python3 -c 'import secrets; b = secrets.token_hex(5); print(f"fd{b[:2]}:{b[2:6]}:{b[6:]}::/48")'
 # Set redh_vpn_pool_ipv6 to "" for IPv4 only.
-redh_vpn_pool_ipv4: 10.66.0.0/16
+redh_vpn_pool_ipv4: 10.70.0.0/16
 redh_vpn_pool_ipv6: fdb8:69d1:4208::/48
 
 # UDP ports. Each FRITZ!Box has to pass both to its server (`redh-vpn fritzbox` lists what

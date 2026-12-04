@@ -7,15 +7,14 @@ the two pools that both servers have in common. With the example pools:
 
 | What | IPv4 | IPv6 |
 |---|---|---|
-| Pools (both sites) | `10.66.0.0/16` | `fdb8:69d1:4208::/48` |
-| Link between the servers | `10.66.0.0/24`: site 1 is `.1`, site 2 is `.2` | `fdb8:69d1:4208::/64`: `::1`, `::2` |
-| Clients of site 1 (`wg0`) | `10.66.1.0/24`, server `.1` | `fdb8:69d1:4208:1::/64`, server `::1` |
-| Clients of site 2 (`wg0`) | `10.66.2.0/24`, server `.1` | `fdb8:69d1:4208:2::/64`, server `::1` |
-| LAN behind each FRITZ!Box | `redh_vpn_lan_ipv4` | `redh_vpn_lan_ipv6` (the FRITZ!Box's ULA prefix, optional) |
+| Pools (both sites) | `10.70.0.0/16` | `fdb8:69d1:4208::/48` |
+| Link between the servers | `10.70.0.0/24`: insieme `.1`, arte-dolce `.2` | `fdb8:69d1:4208::/64`: `::1`, `::2` |
+| Clients of insieme (site 1, `wg0`) | `10.70.1.0/24`, server `.1` | `fdb8:69d1:4208:1::/64`, server `::1` |
+| Clients of arte-dolce (site 2, `wg0`) | `10.70.2.0/24`, server `.1` | `fdb8:69d1:4208:2::/64`, server `::1` |
+| LAN behind each FRITZ!Box | `10.60.1.0/24`, `10.60.2.0/24` (`redh_vpn_lan_ipv4`) | `redh_vpn_lan_ipv6` (the FRITZ!Box's ULA prefix, optional) |
 
-A client's IPv6 address repeats its IPv4 host number, so `10.66.1.23` is paired with
-`…:1::23`. The two LANs must not overlap. Both FRITZ!Boxes default to `192.168.178.0/24`,
-so one of them needs another range; the playbook stops if they overlap.
+A client's IPv6 address repeats its IPv4 host number, so `10.70.1.23` is paired with
+`…:1::23`. The two LANs must not overlap; the playbook stops if they do.
 
 ## Who owns which file
 

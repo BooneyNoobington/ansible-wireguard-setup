@@ -17,7 +17,7 @@ redh_vpn_lan_interface: "{{ ansible_facts.default_ipv4.interface | default('') }
 
 # ---- Address pools shared by all servers ------------------------------------------------
 
-redh_vpn_pool_ipv4: 10.66.0.0/16
+redh_vpn_pool_ipv4: 10.70.0.0/16
 # A ULA /48 for IPv6 inside the VPN; "" for IPv4 only.
 redh_vpn_pool_ipv6: ""
 
