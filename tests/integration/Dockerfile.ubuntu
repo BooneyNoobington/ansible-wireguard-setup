@@ -1,0 +1,14 @@
+# A stand-in server for the integration test: Ubuntu with systemd, Python and the packages
+# the role installs, plus wireguard-go for kernels without the WireGuard module.
+FROM golang:1 AS wireguard-go
+RUN go install golang.zx2c4.com/wireguard@latest
+
+FROM ubuntu:24.04
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends systemd systemd-sysv sudo python3 \
+      wireguard-tools qrencode nftables iproute2 iputils-ping bash-completion procps \
+ && apt-get clean && rm -rf /var/lib/apt/lists/*
+COPY --from=wireguard-go /go/bin/wireguard /usr/local/bin/wireguard-go
+STOPSIGNAL SIGRTMIN+3
+CMD ["/sbin/init"]

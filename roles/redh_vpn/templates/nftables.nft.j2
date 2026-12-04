@@ -1,0 +1,28 @@
+#!/usr/sbin/nft -f
+# {{ ansible_managed }}
+# redh-vpn's own table; it leaves every other table alone.
+
+table inet redh_vpn
+delete table inet redh_vpn
+
+table inet redh_vpn {
+	chain forward {
+		type filter hook forward priority mangle; policy accept;
+		# Fit TCP connections into the tunnels' smaller MTU.
+		oifname { "{{ ([redh_vpn_interface] + ([redh_vpn_link_interface] if redh_vpn_link_peer else [])) | join('", "') }}" } tcp flags syn tcp option maxseg size set rt mtu
+	}
+
+	chain postrouting {
+		type nat hook postrouting priority srcnat; policy accept;
+{% if redh_vpn_masquerade %}
+		# VPN clients (from both sites) appear in the LAN and the internet with this server's address.
+		oifname "{{ redh_vpn_lan_interface }}" ip saddr {{ redh_vpn_pool_ipv4 }} masquerade
+{% if redh_vpn_pool_ipv6 %}
+		oifname "{{ redh_vpn_lan_interface }}" ip6 saddr {{ redh_vpn_pool_ipv6 }} masquerade
+{% endif %}
+{% elif redh_vpn_pool_ipv6 %}
+		# Unique local addresses cannot go to the internet: hide them there.
+		oifname "{{ redh_vpn_lan_interface }}" ip6 saddr {{ redh_vpn_pool_ipv6 }} ip6 daddr != fc00::/7 masquerade
+{% endif %}
+	}
+}

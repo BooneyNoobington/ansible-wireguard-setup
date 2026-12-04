@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Watch for new addresses of {{ redh_vpn_link_peer }}
+
+[Path]
+PathChanged={{ redh_vpn_link_exchange_dir }}/ip4
+PathChanged={{ redh_vpn_link_exchange_dir }}/ip6
+Unit=redh-vpn-link-sync.service
+
+[Install]
+WantedBy=paths.target

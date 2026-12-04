@@ -1,0 +1,79 @@
+---
+- name: Check this server's settings
+  ansible.builtin.assert:
+    that: item.ok
+    fail_msg: "{{ item.msg }}"
+    quiet: true
+  loop:
+    - ok: "{{ redh_vpn_site_id | int >= 1 and redh_vpn_site_id | int <= 254 }}"
+      msg: redh_vpn_site_id must be a number from 1 to 254, different on each server.
+    - ok: "{{ redh_vpn_public_host | length > 0 }}"
+      msg: redh_vpn_public_host must name the address clients connect to (a MyFRITZ! name, for example).
+    - ok: "{{ redh_vpn_lan_ipv4 | redh_vpn_is_network(4) }}"
+      msg: redh_vpn_lan_ipv4 must be the LAN behind the FRITZ!Box, such as 192.168.178.0/24.
+    - ok: "{{ redh_vpn_lan_ipv6 == '' or redh_vpn_lan_ipv6 | redh_vpn_is_network(6) }}"
+      msg: redh_vpn_lan_ipv6 must be an IPv6 prefix such as fd00:1:2:3::/64, or empty.
+    - ok: "{{ redh_vpn_pool_ipv4 | redh_vpn_is_network(4) }}"
+      msg: redh_vpn_pool_ipv4 must be an IPv4 network such as 10.66.0.0/16.
+    - ok: "{{ redh_vpn_pool_ipv6 == '' or redh_vpn_pool_ipv6 | redh_vpn_is_network(6) }}"
+      msg: redh_vpn_pool_ipv6 must be a ULA prefix such as fdc3:9b2e:41a7::/48, or empty.
+    - ok: "{{ not redh_vpn_pool_ipv4 | redh_vpn_overlaps(redh_vpn_lan_ipv4) }}"
+      msg: redh_vpn_pool_ipv4 overlaps the LAN (redh_vpn_lan_ipv4); pick a pool the LAN does not use.
+    - ok: "{{ redh_vpn_lan_interface | length > 0 }}"
+      msg: Could not tell the LAN interface; set redh_vpn_lan_interface.
+    - ok: "{{ redh_vpn_link_peer != inventory_hostname }}"
+      msg: redh_vpn_link_peer names this server itself; it must name the other one.
+  loop_control:
+    label: "{{ item.msg }}"
+
+- name: Check that Python can read the settings file (3.11 or newer)
+  ansible.builtin.command: "{{ redh_vpn_python }} -c 'import tomllib'"
+  changed_when: false
+  check_mode: false
+
+- name: Note this server's networks for the other server
+  ansible.builtin.set_fact:
+    redh_vpn_site:
+      name: "{{ inventory_hostname }}"
+      site_id: "{{ redh_vpn_site_id | int }}"
+      link_peer: "{{ redh_vpn_link_peer }}"
+      lan_ipv4: "{{ redh_vpn_lan_ipv4 }}"
+      lan_ipv6: "{{ redh_vpn_lan_ipv6 }}"
+      clients_ipv4: "{{ redh_vpn_clients_ipv4 }}"
+      clients_ipv6: "{{ redh_vpn_clients_ipv6 }}"
+      link_ipv4: "{{ redh_vpn_link_ipv4 }}"
+      link_ipv6: "{{ redh_vpn_link_ipv6 }}"
+      link_port: "{{ redh_vpn_link_port | int }}"
+
+- name: Check the link settings against the other server
+  when: redh_vpn_link_peer | length > 0
+  block:
+    - name: Make sure the other server is part of this run
+      ansible.builtin.assert:
+        that: redh_vpn_link_peer in ansible_play_hosts
+        fail_msg: >-
+          The link needs both servers in the same run (their keys are exchanged on the way),
+          but {{ redh_vpn_link_peer }} is not part of it. Run the playbook for both, or check
+          the name in redh_vpn_link_peer.
+        quiet: true
+
+    - name: Compare the two servers' settings
+      vars:
+        peer: "{{ hostvars[redh_vpn_link_peer].redh_vpn_site }}"
+      ansible.builtin.assert:
+        that: item.ok
+        fail_msg: "{{ item.msg }}"
+        quiet: true
+      loop:
+        - ok: "{{ peer.link_peer == inventory_hostname }}"
+          msg: "{{ redh_vpn_link_peer }} must link back: set its redh_vpn_link_peer to {{ inventory_hostname }}."
+        - ok: "{{ peer.site_id | int != redh_vpn_site_id | int }}"
+          msg: Both servers have redh_vpn_site_id {{ redh_vpn_site_id }}; each needs its own.
+        - ok: "{{ not peer.lan_ipv4 | redh_vpn_overlaps(redh_vpn_lan_ipv4) }}"
+          msg: >-
+            The two LANs overlap ({{ redh_vpn_lan_ipv4 }} and {{ peer.lan_ipv4 }}), so they cannot be
+            linked. Give one FRITZ!Box another LAN range, such as 192.168.179.0/24.
+        - ok: "{{ not peer.lan_ipv6 | redh_vpn_overlaps(redh_vpn_lan_ipv6) }}"
+          msg: The two LANs' IPv6 prefixes overlap ({{ redh_vpn_lan_ipv6 }} and {{ peer.lan_ipv6 }}).
+      loop_control:
+        label: "{{ item.msg }}"

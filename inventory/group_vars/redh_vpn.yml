@@ -1,0 +1,27 @@
+---
+# Settings both servers share. Each server's own settings are in host_vars/.
+# Every setting, with its default, is in roles/redh_vpn/defaults/main.yml.
+
+# Address pools for what the VPN adds. Each server takes a /24 and a /64 from them for its
+# clients (chosen by its redh_vpn_site_id); the link between the servers uses the first ones.
+# Pick ranges that no LAN uses. This IPv6 pool is a random "unique local" prefix; make your
+# own with:  python3 -c 'import secrets; b = secrets.token_hex(5); print(f"fd{b[:2]}:{b[2:6]}:{b[6:]}::/48")'
+# Set redh_vpn_pool_ipv6 to "" for IPv4 only.
+redh_vpn_pool_ipv4: 10.66.0.0/16
+redh_vpn_pool_ipv6: fdb8:69d1:4208::/48
+
+# UDP ports. Each FRITZ!Box has to pass both to its server (`redh-vpn fritzbox` lists what
+# to set up there). Keep the same numbers on both servers.
+redh_vpn_port: 51820
+redh_vpn_link_port: 51821
+
+# What clients send through the VPN: everything ("full tunnel"). A client added with
+# `redh-vpn add NAME --split-tunnel` sends only traffic for the VPN and the two LANs.
+redh_vpn_client_allowed_ips: [0.0.0.0/0, "::/0"]
+
+# Hide VPN clients behind the server's own address in the LAN and towards the internet.
+# With false, each FRITZ!Box needs routes to the VPN pools as well.
+redh_vpn_masquerade: true
+
+# MTU inside the tunnels. 1400 suits DSL (PPPoE) and cable (DS-Lite) lines alike.
+redh_vpn_mtu: 1400

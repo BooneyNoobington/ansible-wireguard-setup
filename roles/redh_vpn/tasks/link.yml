@@ -1,0 +1,78 @@
+---
+# One of the two servers (the first by name) makes the link's pre-shared key; the other
+# gets a copy, carried over by Ansible.
+
+- name: Pick the server that makes the link's pre-shared key
+  ansible.builtin.set_fact:
+    redh_vpn_link_psk_maker: "{{ [inventory_hostname, redh_vpn_link_peer] | sort | first }}"
+
+- name: Generate the link's pre-shared key
+  ansible.builtin.shell: "umask 077 && wg genpsk > {{ redh_vpn_state_dir }}/keys/link.psk"
+  args:
+    creates: "{{ redh_vpn_state_dir }}/keys/link.psk"
+  when: redh_vpn_link_psk_maker == inventory_hostname
+
+- name: Read the link's pre-shared key
+  ansible.builtin.slurp:
+    src: "{{ redh_vpn_state_dir }}/keys/link.psk"
+  register: redh_vpn_link_psk_file
+  when: redh_vpn_link_psk_maker == inventory_hostname
+  no_log: true
+
+- name: Remember the link's pre-shared key
+  ansible.builtin.set_fact:
+    redh_vpn_link_psk: "{{ redh_vpn_link_psk_file.content | b64decode | trim }}"
+  when: redh_vpn_link_psk_maker == inventory_hostname
+  no_log: true
+
+- name: Copy the link's pre-shared key to the other server
+  ansible.builtin.copy:
+    content: "{{ hostvars[redh_vpn_link_psk_maker].redh_vpn_link_psk }}\n"
+    dest: "{{ redh_vpn_state_dir }}/keys/link.psk"
+    owner: root
+    group: root
+    mode: "0600"
+  when: redh_vpn_link_psk_maker != inventory_hostname
+  no_log: true
+
+- name: Write the link config for {{ redh_vpn_link_peer }}
+  vars:
+    peer: "{{ hostvars[redh_vpn_link_peer].redh_vpn_site }}"
+    peer_public_key: "{{ hostvars[redh_vpn_link_peer].redh_vpn_link_public_key }}"
+    psk: "{{ hostvars[redh_vpn_link_psk_maker].redh_vpn_link_psk }}"
+  ansible.builtin.template:
+    src: link.conf.j2
+    dest: "{{ redh_vpn_wireguard_dir }}/{{ redh_vpn_link_interface }}.conf"
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Restart the link
+
+- name: Install the units that keep the link pointed at the other server
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: /etc/systemd/system/{{ item }}
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - redh-vpn-link-sync.service
+    - redh-vpn-link-sync.timer
+    - redh-vpn-link-sync.path
+  notify: Reload systemd
+
+- name: Start the link now and at boot
+  ansible.builtin.systemd_service:
+    name: wg-quick@{{ redh_vpn_link_interface }}.service
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Check the link regularly and whenever new addresses are reported
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - redh-vpn-link-sync.timer
+    - redh-vpn-link-sync.path

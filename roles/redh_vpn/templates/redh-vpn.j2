@@ -1,0 +1,10 @@
+#!{{ redh_vpn_python }} -I
+# {{ ansible_managed }}
+# The redh-vpn command; its code is in {{ redh_vpn_cli_lib_dir }}/redh_vpn.
+import sys
+
+sys.path.insert(0, "{{ redh_vpn_cli_lib_dir }}")
+
+from redh_vpn.cli import main  # noqa: E402
+
+sys.exit(main())

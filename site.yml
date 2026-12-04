@@ -1,0 +1,6 @@
+---
+- name: Set up the redh-vpn WireGuard servers
+  hosts: redh_vpn
+  become: true
+  roles:
+    - redh_vpn

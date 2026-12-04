@@ -1,0 +1,12 @@
+---
+galaxy_info:
+  role_name: redh_vpn
+  namespace: booneynoobington
+  author: BooneyNoobington
+  description: WireGuard server for clients, with an optional link to a second site, behind a FRITZ!Box
+  license: MIT
+  min_ansible_version: "2.16"
+  platforms:
+    - name: ArchLinux
+      versions: [all]
+dependencies: []

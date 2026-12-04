@@ -1,0 +1,10 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Check the redh-vpn link to {{ redh_vpn_link_peer }} regularly
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec={{ redh_vpn_link_check_interval }}
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,78 @@
+---
+# Every setting of the redh_vpn role with its default. The inventory (inventory/group_vars and
+# inventory/host_vars) sets the ones that differ; the comments there explain the usual ones.
+
+# ---- This server: set these per host ----------------------------------------------------
+
+# 1-254, different on each server. Picks this server's networks from the pools below.
+redh_vpn_site_id: 0
+# The name (or address) clients connect to, for example a MyFRITZ! address.
+redh_vpn_public_host: ""
+# The LAN behind this server's FRITZ!Box.
+redh_vpn_lan_ipv4: ""
+# The LAN's unique local IPv6 prefix, if the FRITZ!Box hands one out; "" for none.
+redh_vpn_lan_ipv6: ""
+# The server's network interface into that LAN.
+redh_vpn_lan_interface: "{{ ansible_facts.default_ipv4.interface | default('') }}"
+
+# ---- Address pools shared by all servers ------------------------------------------------
+
+redh_vpn_pool_ipv4: 10.66.0.0/16
+# A ULA /48 for IPv6 inside the VPN; "" for IPv4 only.
+redh_vpn_pool_ipv6: ""
+
+# Worked out from the pools and the site id; override only if you have to.
+redh_vpn_clients_ipv4: "{{ redh_vpn_pool_ipv4 | redh_vpn_subnet(24, redh_vpn_site_id) }}"
+redh_vpn_clients_ipv6: "{{ redh_vpn_pool_ipv6 | redh_vpn_subnet(64, redh_vpn_site_id) if redh_vpn_pool_ipv6 else '' }}"
+redh_vpn_link_ipv4: "{{ redh_vpn_pool_ipv4 | redh_vpn_subnet(24, 0) | redh_vpn_host(redh_vpn_site_id) }}"
+redh_vpn_link_ipv6: >-
+  {{ redh_vpn_pool_ipv6 | redh_vpn_subnet(64, 0) | redh_vpn_host(redh_vpn_site_id) if redh_vpn_pool_ipv6 else '' }}
+
+# ---- The client VPN ---------------------------------------------------------------------
+
+redh_vpn_interface: wg0
+redh_vpn_port: 51820
+# MTU inside the tunnel; 1400 fits DSL (PPPoE) and cable (DS-Lite) lines alike.
+redh_vpn_mtu: 1400
+# DNS servers for clients; by default the FRITZ!Box (the LAN's first address).
+redh_vpn_dns: "{{ [redh_vpn_lan_ipv4 | redh_vpn_host(1) | redh_vpn_ip] if redh_vpn_lan_ipv4 else [] }}"
+# What clients send through the VPN: everything, by default.
+redh_vpn_client_allowed_ips: [0.0.0.0/0, "::/0"]
+# What split-tunnel clients (redh-vpn add --split-tunnel) send through it; [] means the
+# VPN pools and both LANs.
+redh_vpn_client_split_tunnel_ips: []
+# Keepalive interval written into client configs, in seconds (0: none).
+redh_vpn_client_keepalive: 0
+# Hide VPN clients behind the server's address when they reach a LAN or the internet.
+# Without it, the FRITZ!Boxes need routes to the VPN pools (redh-vpn fritzbox lists them),
+# and IPv6 clients still get masqueraded towards the internet, as their ULAs cannot go there.
+redh_vpn_masquerade: true
+# Clients Ansible makes sure exist: names, or {name: ..., split_tunnel: true}.
+redh_vpn_clients: []
+
+# ---- The link to the other server -------------------------------------------------------
+
+# The other server's inventory name; "" for no link.
+redh_vpn_link_peer: ""
+redh_vpn_link_interface: wg1
+redh_vpn_link_port: 51821
+redh_vpn_link_mtu: "{{ redh_vpn_mtu }}"
+redh_vpn_link_keepalive: 25
+# Where another service keeps the other server's current addresses (files ip4, ip6, reported).
+redh_vpn_link_exchange_dir: "/var/lib/wan-exchange/{{ redh_vpn_link_peer }}"
+# Which of those to try first.
+redh_vpn_link_endpoint_order: [ip6, ip4]
+# A link whose last handshake is older than this many seconds counts as down.
+redh_vpn_link_handshake_timeout: 180
+# How often to check the link (systemd time span).
+redh_vpn_link_check_interval: 2min
+
+# ---- Where things go --------------------------------------------------------------------
+
+redh_vpn_packages: [wireguard-tools, qrencode, nftables, iproute2, bash-completion]
+redh_vpn_python: /usr/bin/python3
+redh_vpn_cli_source: "{{ playbook_dir }}/cli/src/redh_vpn"
+redh_vpn_cli_lib_dir: /usr/local/lib/redh-vpn
+redh_vpn_cli: /usr/local/bin/redh-vpn
+redh_vpn_state_dir: /etc/redh-vpn
+redh_vpn_wireguard_dir: /etc/wireguard

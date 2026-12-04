@@ -1,0 +1,33 @@
+---
+- name: Look for a link from an earlier run
+  ansible.builtin.stat:
+    path: "{{ redh_vpn_wireguard_dir }}/{{ redh_vpn_link_interface }}.conf"
+  register: redh_vpn_old_link
+
+- name: Remove the old link
+  when: redh_vpn_old_link.stat.exists
+  block:
+    - name: Stop the old link and its checks
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        state: stopped
+        enabled: false
+      loop:
+        - redh-vpn-link-sync.path
+        - redh-vpn-link-sync.timer
+        - wg-quick@{{ redh_vpn_link_interface }}.service
+      failed_when: false
+
+    - name: Delete the old link's files
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "{{ redh_vpn_wireguard_dir }}/{{ redh_vpn_link_interface }}.conf"
+        - "{{ redh_vpn_state_dir }}/keys/{{ redh_vpn_link_interface }}.key"
+        - "{{ redh_vpn_state_dir }}/keys/{{ redh_vpn_link_interface }}.pub"
+        - "{{ redh_vpn_state_dir }}/keys/link.psk"
+        - /etc/systemd/system/redh-vpn-link-sync.service
+        - /etc/systemd/system/redh-vpn-link-sync.timer
+        - /etc/systemd/system/redh-vpn-link-sync.path
+      notify: Reload systemd

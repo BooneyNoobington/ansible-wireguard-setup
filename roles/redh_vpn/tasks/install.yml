@@ -1,0 +1,49 @@
+---
+- name: Install WireGuard and its helpers
+  ansible.builtin.package:
+    name: "{{ redh_vpn_packages }}"
+    state: present
+
+- name: Create redh-vpn's folders
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ redh_vpn_state_dir }}", mode: "0700" }
+    - { path: "{{ redh_vpn_state_dir }}/keys", mode: "0700" }
+    - { path: "{{ redh_vpn_state_dir }}/clients", mode: "0700" }
+    - { path: "{{ redh_vpn_wireguard_dir }}", mode: "0700" }
+    - { path: "{{ redh_vpn_wireguard_dir }}/{{ redh_vpn_interface }}.d", mode: "0700" }
+    - { path: "{{ redh_vpn_cli_lib_dir }}/redh_vpn", mode: "0755" }
+  loop_control:
+    label: "{{ item.path }}"
+
+- name: Install the redh-vpn command's code
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ redh_vpn_cli_lib_dir }}/redh_vpn/"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ query('ansible.builtin.fileglob', redh_vpn_cli_source ~ '/*.py') | sort }}"
+  loop_control:
+    label: "{{ item | basename }}"
+
+- name: Install the redh-vpn command
+  ansible.builtin.template:
+    src: redh-vpn.j2
+    dest: "{{ redh_vpn_cli }}"
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install tab completion for redh-vpn
+  ansible.builtin.copy:
+    src: redh-vpn.bash-completion
+    dest: /usr/share/bash-completion/completions/redh-vpn
+    owner: root
+    group: root
+    mode: "0644"
