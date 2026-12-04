@@ -19,9 +19,8 @@ redh_vpn_lan_ipv4: 10.60.2.0/24
 # IPv6 from the pool either way.
 redh_vpn_lan_ipv6: ""
 
-# DNS server for the clients. Default: the LAN's first address, 10.60.2.1, where the
-# FRITZ!Box usually is. Set it if yours is elsewhere.
-# redh_vpn_dns: [10.60.2.1]
+# DNS server for the clients: the AdGuard address of this LAN (a floating IP).
+redh_vpn_dns: [10.60.2.3]
 
 # Clients Ansible makes sure exist. More can be added any time with `redh-vpn add NAME`.
 redh_vpn_clients: []
