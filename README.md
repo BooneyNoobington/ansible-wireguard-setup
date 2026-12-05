@@ -41,9 +41,10 @@ The servers need Python 3.11 or newer, which Arch has.
    here is set up for insieme and arte-dolce. Only the names clients connect to
    (`redh_vpn_public_host`) still have to be filled in.
 
-3. Store each server's sudo password in your Mac's Keychain, once. The playbook reads it from
-   there (`inventory/group_vars/all.yml`), so it needs no `-K` and nothing secret is stored
-   in the repository:
+3. Store the sudo password of the account Ansible logs in with (`ansible_user`, `raynor`)
+   for each server in your Mac's Keychain, once. The playbook reads it from there
+   (`inventory/group_vars/all.yml`), so it needs no `-K` and nothing secret is stored in
+   the repository:
 
    ```bash
    security add-generic-password -U -s redh-vpn-become -a insieme -w

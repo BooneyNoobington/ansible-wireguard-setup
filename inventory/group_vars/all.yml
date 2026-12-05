@@ -1,8 +1,11 @@
 ---
 # How Ansible gets to the servers.
 
-# Each server's sudo password comes from the macOS Keychain of the computer running Ansible,
-# so the playbook runs without -K and nothing secret is stored in this repository.
+# The account Ansible logs in with. Without this, SSH uses your own user name on this computer.
+ansible_user: raynor
+
+# raynor's sudo password on each server comes from the macOS Keychain of the computer
+# running Ansible, so the playbook runs without -K and nothing secret is stored here.
 # Store it once per server (it asks for the password):
 #   security add-generic-password -U -s redh-vpn-become -a insieme -w
 #   security add-generic-password -U -s redh-vpn-become -a arte-dolce -w
