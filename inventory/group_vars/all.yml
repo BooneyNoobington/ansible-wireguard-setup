@@ -1,0 +1,12 @@
+---
+# How Ansible gets to the servers.
+
+# Each server's sudo password comes from the macOS Keychain of the computer running Ansible,
+# so the playbook runs without -K and nothing secret is stored in this repository.
+# Store it once per server (it asks for the password):
+#   security add-generic-password -U -s redh-vpn-become -a insieme -w
+#   security add-generic-password -U -s redh-vpn-become -a arte-dolce -w
+# To type it at each run instead, delete this setting and run ansible-playbook with -K.
+ansible_become_password: >-
+  {{ lookup('ansible.builtin.pipe', 'security find-generic-password -s redh-vpn-become -a '
+     ~ (inventory_hostname | quote) ~ ' -w 2>/dev/null || true') }}

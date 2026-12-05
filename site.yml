@@ -1,4 +1,26 @@
 ---
+# SSH agents that confirm each signature (Secretive with Touch ID, for example) can refuse
+# requests that arrive at the same moment. So connect to one server after the other first;
+# the main play then reuses those connections (ControlPersist in ansible.cfg), with no new
+# confirmation.
+- name: Connect to the servers one after the other
+  hosts: redh_vpn
+  serial: 1
+  gather_facts: false
+  tasks:
+    - name: Check that the sudo password could be read
+      ansible.builtin.assert:
+        that: ansible_become_password | length > 0
+        fail_msg: >-
+          There is no sudo password for {{ inventory_hostname }} in the macOS Keychain.
+          Store it with: security add-generic-password -U -s redh-vpn-become -a {{ inventory_hostname }} -w
+          (or delete ansible_become_password from inventory/group_vars/all.yml and run with -K).
+        quiet: true
+      when: ansible_become_password is defined
+
+    - name: Open the SSH connection
+      ansible.builtin.ping:
+
 - name: Set up the redh-vpn WireGuard servers
   hosts: redh_vpn
   become: true
