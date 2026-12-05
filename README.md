@@ -41,11 +41,29 @@ The servers need Python 3.11 or newer, which Arch has.
    here is set up for insieme and arte-dolce. Only the names clients connect to
    (`redh_vpn_public_host`) still have to be filled in.
 
-3. Run the playbook for both servers together, because their link keys are exchanged on the way:
+3. Store each server's sudo password in your Mac's Keychain, once. The playbook reads it from
+   there (`inventory/group_vars/all.yml`), so it needs no `-K` and nothing secret is stored
+   in the repository:
+
+   ```bash
+   security add-generic-password -U -s redh-vpn-become -a insieme -w
+   ```
+
+   ```bash
+   security add-generic-password -U -s redh-vpn-become -a arte-dolce -w
+   ```
+
+   Then run the playbook for both servers together, because their link keys are exchanged on
+   the way:
 
    ```bash
    ansible-playbook site.yml
    ```
+
+   It connects to one server after the other first. SSH agents that confirm every signature,
+   such as Secretive with Touch ID, refuse requests that arrive at the same moment. The
+   connections then stay open for 10 minutes (`ansible.cfg`), so a second run soon after
+   needs no new confirmation.
 
 4. Set up the FRITZ!Boxes. The playbook ends with a checklist for each one, also available
    later on the server through `sudo redh-vpn fritzbox`. It lists the port sharing (UDP
