@@ -210,6 +210,7 @@ def cmd_link_status(cfg: Config, args) -> int:
         ["Endpoint", state.endpoint or "-"],
         ["Last handshake", human_age(state.handshake_age)],
         ["Received / sent", f"{human_bytes(state.rx_bytes)} / {human_bytes(state.tx_bytes)}"],
+        ["Routes", routes_summary(lk, state)],
         ["Reported IPv6", str(exchange.ip6 or "-")],
         ["Reported IPv4", str(exchange.ip4 or "-")],
         ["Reported at", exchange.reported or "-"],
@@ -218,6 +219,20 @@ def cmd_link_status(cfg: Config, args) -> int:
     for problem in exchange.problems:
         print(f"warning: {problem}")
     return 0 if state.up else 3
+
+
+def routes_summary(lk, state) -> str:
+    if state.up is None:
+        return "-"
+    wanted = link.routes_wanted(state)
+    present = link.routes_present(lk.interface) & wanted
+    if state.up:
+        if present == wanted:
+            return f"all {len(wanted)} in place"
+        return f"{len(present)} of {len(wanted)} in place: run redh-vpn link sync"
+    if not present:
+        return "none while the link is down"
+    return f"{len(present)} left over while the link is down: run redh-vpn link sync"
 
 
 def cmd_link_sync(cfg: Config, args) -> int:

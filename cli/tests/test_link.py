@@ -135,3 +135,61 @@ def test_sync_without_interface(cfg, monkeypatch, fake_system):
 
     monkeypatch.setattr(wg, "run", run)
     assert link.sync(cfg.link) == (False, "wg1 is not up")
+
+
+def routes_json(*destinations):
+    import json
+
+    return json.dumps([{"dst": dst, "dev": "wg1", "scope": "link"} for dst in destinations])
+
+
+def fake_link(monkeypatch, handshake_age, routes_v4="", routes_v6=""):
+    """A wg1 whose peer allows 10.66.0.2/32, a LAN and an IPv6 LAN."""
+    from conftest import PEER_PUBLIC
+
+    real = wg.run
+    handshake = int(time.time()) - handshake_age if handshake_age is not None else 0
+
+    def run(args, stdin=None, check=True):
+        if args[:2] == ["wg", "show"]:
+            line = (f"{PEER_PUBLIC}\t(none)\t198.51.100.20:51821\t10.66.0.2/32,192.168.179.0/24,fd00:b::/64"
+                    f"\t{handshake}\t0\t0\t25\n")
+            return subprocess.CompletedProcess(args, 0, "priv\tpub\t51821\toff\n" + line, "")
+        if args[:3] == ["ip", "-json", "-4"]:
+            return subprocess.CompletedProcess(args, 0, routes_v4, "")
+        if args[:3] == ["ip", "-json", "-6"]:
+            return subprocess.CompletedProcess(args, 0, routes_v6, "")
+        return real(args, stdin, check)
+
+    monkeypatch.setattr(wg, "run", run)
+
+
+def test_routes_are_added_while_the_link_is_up(cfg, monkeypatch, fake_system):
+    fake_link(monkeypatch, 30, routes_v4=routes_json("10.66.0.2"))
+    state = link.status(cfg.link)
+    note = link.sync_routes(cfg.link, state)
+    replaced = [call[3] for call in fake_system if call[:3] == ["ip", "route", "replace"]]
+    assert replaced == ["192.168.179.0/24", "fd00:b::/64"]
+    assert "routes added" in note
+
+
+def test_routes_are_removed_while_the_link_is_down(cfg, monkeypatch, fake_system):
+    kernel = '{"dst": "10.66.0.0/24", "dev": "wg1", "protocol": "kernel"}'
+    fake_link(
+        monkeypatch,
+        None,
+        routes_v4="[" + kernel + "," + routes_json("192.168.179.0/24")[1:],
+        routes_v6=routes_json("fd00:b::/64"),
+    )
+    state = link.status(cfg.link)
+    assert state.up is False
+    link.sync_routes(cfg.link, state)
+    removed = [call[3] for call in fake_system if call[:3] == ["ip", "route", "del"]]
+    # The kernel's own route for the link's address range stays.
+    assert removed == ["192.168.179.0/24", "fd00:b::/64"]
+
+
+def test_a_down_link_without_routes_is_left_alone(cfg, monkeypatch, fake_system):
+    fake_link(monkeypatch, 900)
+    link.sync_routes(cfg.link, link.status(cfg.link))
+    assert not [call for call in fake_system if call[:2] == ["ip", "route"]]

@@ -13,6 +13,11 @@ seconds and did not answer, the next one.
 "Up" means a handshake within the last 180 seconds. That is how long WireGuard keeps a
 session; a busy link (and the keepalive keeps it busy) renews it every two minutes, so a
 younger handshake does not mean anything is wrong.
+
+The routes to the other site's networks exist only while the link is up (wg-quick adds
+none: Table = off). A link that cannot connect, say before the FRITZ!Boxes pass its port,
+then cannot swallow traffic for the other site that has another way to go, such as the SSH
+session Ansible uses.
 """
 
 from __future__ import annotations
@@ -119,6 +124,7 @@ class Status:
     rx_bytes: int
     tx_bytes: int
     keepalive: int
+    allowed_ips: tuple[str, ...] = ()
 
 
 def status(link: Link) -> Status:
@@ -129,12 +135,64 @@ def status(link: Link) -> Status:
         if peer.public_key == link.peer_public_key:
             age = time.time() - peer.latest_handshake if peer.latest_handshake else None
             up = age is not None and age <= ALIVE
-            return Status(up, peer.endpoint, age, peer.rx_bytes, peer.tx_bytes, peer.keepalive)
+            return Status(
+                up, peer.endpoint, age, peer.rx_bytes, peer.tx_bytes, peer.keepalive, peer.allowed_ips
+            )
     return Status(False, None, None, 0, 0, 0)
 
 
+def routes_present(interface: str) -> set:
+    """Networks routed into the interface, leaving out the kernel's own (its address range)."""
+    found = set()
+    for family in ("-4", "-6"):
+        result = wg.run(["ip", "-json", family, "route", "show", "dev", interface], check=False)
+        if result.returncode != 0:
+            continue
+        for route in json.loads(result.stdout or "[]"):
+            dst = route.get("dst")
+            if not dst or dst == "default" or route.get("protocol") == "kernel":
+                continue
+            try:
+                found.add(ipaddress.ip_network(dst, strict=False))
+            except ValueError:
+                continue
+    return found
+
+
+def routes_wanted(state: Status) -> set:
+    return {ipaddress.ip_network(net, strict=False) for net in state.allowed_ips}
+
+
+def sync_routes(link: Link, state: Status) -> str:
+    """Route the other site's networks into the link while it is up, and only then."""
+    wanted = routes_wanted(state)
+    present = routes_present(link.interface) & wanted
+    if state.up:
+        missing = sorted(wanted - present, key=str)
+        for net in missing:
+            wg.run(["ip", "route", "replace", str(net), "dev", link.interface])
+        return f"; routes added: {', '.join(map(str, missing))}" if missing else ""
+    for net in sorted(present, key=str):
+        wg.run(["ip", "route", "del", str(net), "dev", link.interface])
+    return f"; routes removed: {', '.join(map(str, sorted(present, key=str)))}" if present else ""
+
+
+def await_handshake(link: Link, tries: int = 10) -> Status:
+    """After pointing the link somewhere new, give the handshake a few seconds."""
+    started = time.time()
+    current = status(link)
+    for _ in range(tries):
+        time.sleep(0.5)
+        current = status(link)
+        if current.handshake_age is not None and current.handshake_age <= time.time() - started:
+            break
+    return current
+
+
 def sync(link: Link) -> tuple[bool, str]:
-    """Point the link at the other server if needed. Return (changed, message)."""
+    """Point the link at the other server if needed, and route through it while it is up.
+
+    Return (changed endpoint, message)."""
     current = status(link)
     if current.up is None:
         return False, f"{link.interface} is not up"
@@ -146,8 +204,10 @@ def sync(link: Link) -> tuple[bool, str]:
         current.endpoint, current.handshake_age, candidates(link, exchange), since, link.retry_after
     )
     notes = "".join(f"\nwarning: {problem}" for problem in exchange.problems)
-    if endpoint is None or endpoint == current.endpoint:
-        return False, reason + notes
-    wg.set_endpoint(link.interface, link.peer_public_key, endpoint, current.keepalive)
-    _save_state({"changed_at": time.time(), "endpoint": endpoint})
-    return True, f"{reason}: {endpoint}" + notes
+    changed = endpoint is not None and endpoint != current.endpoint
+    if changed:
+        wg.set_endpoint(link.interface, link.peer_public_key, endpoint, current.keepalive)
+        _save_state({"changed_at": time.time(), "endpoint": endpoint})
+        reason = f"{reason}: {endpoint}"
+        current = await_handshake(link)
+    return changed, reason + sync_routes(link, current) + notes

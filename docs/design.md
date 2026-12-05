@@ -56,8 +56,14 @@ reads them:
 - After changing the endpoint it switches the keepalive off and on again. That makes
   WireGuard greet the new address at once rather than wait for traffic.
 
+- The routes to the other site's networks exist only while the link is up. `wg1.conf` has
+  `Table = off`, so wg-quick adds none, and `redh-vpn link sync` adds them once a handshake
+  succeeds and removes them when the link goes down. A link that cannot connect, for
+  example before the FRITZ!Boxes pass its port, would otherwise swallow all traffic for the
+  other site, including an SSH session that reaches a server another way.
+
 It runs when `wg1` comes up (`PostUp`), whenever the `ip4` or `ip6` file changes (a systemd
-path unit), and every two minutes (a timer).
+path unit), and every minute (a timer).
 
 ## IPv6
 

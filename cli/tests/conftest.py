@@ -7,7 +7,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from redh_vpn import cli, config, wg  # noqa: E402
+from redh_vpn import cli, config, link, wg  # noqa: E402
 
 SERVER_PUBLIC = "fE/wdxzl0klVp/IR8UcaoGr+CS1CX1u4fVWmGCrw3Wo="
 PEER_PUBLIC = "Zm9vYmFyYmF6cXV4Zm9vYmFyYmF6cXV4Zm9vYmFyYmE="
@@ -89,4 +89,5 @@ def fake_system(monkeypatch):
 
     monkeypatch.setattr(wg, "run", run)
     monkeypatch.setattr(cli, "is_root", lambda: True)
+    monkeypatch.setattr(link.time, "sleep", lambda seconds: None)
     return calls

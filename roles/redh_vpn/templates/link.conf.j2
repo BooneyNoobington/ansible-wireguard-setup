@@ -5,6 +5,9 @@ Address = {{ [redh_vpn_link_ipv4, redh_vpn_link_ipv6] | select | join(', ') }}
 ListenPort = {{ redh_vpn_link_port }}
 PrivateKey = {{ redh_vpn_keys[redh_vpn_link_interface ~ '.key'] }}
 MTU = {{ redh_vpn_link_mtu }}
+# No routes from wg-quick: redh-vpn adds the routes to {{ redh_vpn_link_peer }}'s networks only
+# while the link is up, so a link that cannot connect does not swallow their traffic.
+Table = off
 # The endpoint is not written here: the other server's address changes. This points the
 # link at the address last reported for it (see redh-vpn link status).
 PostUp = {{ redh_vpn_cli }} link sync || true

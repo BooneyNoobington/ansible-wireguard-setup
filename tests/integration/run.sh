@@ -138,7 +138,7 @@ else
 fi
 check "site-a reaches site-b over the link (IPv4)" ping4 site-a 10.66.0.2
 v6 "site-a reaches site-b over the link (IPv6)" ping6 site-a $POOL6::2
-check "LAN a reaches LAN b (IPv4)" ping4 host-a -I 192.168.178.120 192.168.179.120
+wait_for 30 "LAN a reaches LAN b (IPv4)" ping4 host-a -I 192.168.178.120 192.168.179.120
 check "LAN b reaches LAN a (IPv4)" ping4 host-b -I 192.168.179.120 192.168.178.120
 v6 "LAN a reaches LAN b (IPv6)" ping6 host-a -I fd00:a::120 fd00:b::120
 v6 "LAN b reaches LAN a (IPv6)" ping6 host-b -I fd00:b::120 fd00:a::120
@@ -176,9 +176,11 @@ on site-a systemctl restart wg-quick@wg1
 on site-b systemctl restart wg-quick@wg1
 check "after a restart the link tries the (dead) IPv6 address first" \
     sh -c "docker exec $P-site-a wg show wg1 endpoints | grep -q '$dead6'"
+check "a link that is down routes nothing (traffic for the other site can go another way)" \
+    sh -c "! docker exec $P-site-a ip route show dev wg1 | grep -v 'proto kernel' | grep -q ."
 wait_for 90 "the link comes back over IPv4" sh -c "docker exec $P-site-a wg show wg1 endpoints | grep -q '172.31.0.20' \
     && docker exec $P-site-a redh-vpn link status"
-check "LAN a reaches LAN b again" ping4 host-a -I 192.168.178.120 192.168.179.120
+wait_for 30 "the routes come back and LAN a reaches LAN b again" ping4 host-a -I 192.168.178.120 192.168.179.120
 
 echo "== New addresses are picked up when reported"
 on site-a systemctl stop redh-vpn-link-sync.timer
