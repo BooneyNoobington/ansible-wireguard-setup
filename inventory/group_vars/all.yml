@@ -1,7 +1,7 @@
 ---
 # How Ansible gets to the servers.
 
-# The account Ansible logs in with. Without this, SSH uses your own user name on this computer.
+# The account Ansible logs in with. Without this, SSH uses your user name on this computer.
 ansible_user: raynor
 
 # raynor's sudo password on each server comes from the macOS Keychain of the computer
